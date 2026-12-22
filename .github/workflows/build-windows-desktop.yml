@@ -1,25 +1,52 @@
 
-    steps:
-      - uses: actions/checkout@v4
+name: Build AirLink Windows Desktop EXE
 
-      - uses: actions/setup-python@v5
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and package AirLink
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install dependencies
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r desktop_client/requirements.txt
           python -m pip install pyinstaller
 
-      - name: Build desktop EXE
+      - name: Build Windows EXE
         shell: cmd
         run: >
-          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          python -m PyInstaller
+          --noconfirm
+          --clean
+          --onefile
+          --windowed
           --name AirLink
           --add-data "desktop_client/templates;desktop_client/templates"
-          --collect-all PySide6 --collect-all shiboken6
-          --collect-all qrcode --collect-all PIL desktop_client/app.py
+          --collect-all PySide6
+          --collect-all shiboken6
+          --collect-all qrcode
+          --collect-all PIL
+          desktop_client/app.py
 
       - name: Verify EXE
         shell: pwsh
@@ -27,8 +54,15 @@
           if (!(Test-Path ".\dist\AirLink.exe")) {
             throw "AirLink.exe was not generated"
           }
+
           $file = Get-Item ".\dist\AirLink.exe"
-          Write-Host "EXE generated: $($file.Length) bytes"
+
+          if ($file.Length -lt 1MB) {
+            throw "AirLink.exe is unexpectedly small"
+          }
+
+          Write-Host "EXE generated successfully"
+          Write-Host "File size: $($file.Length) bytes"
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
@@ -36,3 +70,4 @@
           name: AirLink-Windows-x64
           path: dist/AirLink.exe
           if-no-files-found: error
+          retention-days: 30
