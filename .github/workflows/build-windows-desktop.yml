@@ -1,0 +1,47 @@
+name: Build AirLink Windows Desktop EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r desktop_client/requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Build desktop EXE
+        shell: cmd
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name AirLink
+          --add-data "desktop_client/templates;desktop_client/templates"
+          --collect-all PySide6 --collect-all shiboken6
+          --collect-all qrcode --collect-all PIL desktop_client/app.py
+
+      - name: Test EXE
+        shell: pwsh
+        run: |
+          .\dist\AirLink.exe --self-test
+          if ($LASTEXITCODE -ne 0) { throw 'EXE test failed' }
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirLink-Windows-x64-Desktop
+          path: dist/AirLink.exe
+          retention-days: 14
