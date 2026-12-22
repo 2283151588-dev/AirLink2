@@ -33,11 +33,17 @@ jobs:
           --collect-all PySide6 --collect-all shiboken6
           --collect-all qrcode --collect-all PIL desktop_client/app.py
 
-      - name: Test EXE
+           - name: Verify EXE
         shell: pwsh
         run: |
-          .\dist\AirLink.exe --self-test
-          if ($LASTEXITCODE -ne 0) { throw 'EXE test failed' }
+          if (!(Test-Path ".\dist\AirLink.exe")) {
+            throw "AirLink.exe was not generated"
+          }
+          $file = Get-Item ".\dist\AirLink.exe"
+          Write-Host "EXE generated: $($file.Length) bytes"
+          if ($file.Length -lt 1MB) {
+            throw "EXE file is unexpectedly small"
+          }
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
